@@ -82,6 +82,21 @@ class CliTest(unittest.TestCase):
             self.assertIn(error, self.neb(*self.install, "--dry-run", status=1).stderr)
         self.assertFalse((self.app / ".pods").exists())
 
+    def test_preview_checks_source_and_preserves_project(self):
+        self.sample()
+        self.assertIn("would install", self.neb(*self.install, "--dry-run").stdout)
+        self.assertFalse((self.app / ".pods").exists())
+        (self.source / "src/hello.byeol").unlink()
+        self.assertIn("INVALID_SOURCE", self.neb(*self.install, "--dry-run", status=1).stderr)
+        self.assertFalse((self.app / ".pods").exists())
+
+    def test_existing_target_is_not_replaced(self):
+        self.sample()
+        target = self.app / ".pods/hello"
+        self.manifest(target, 'name := "other"\nver := 0.1.0\n')
+        self.assertIn("INSTALL_CONFLICT", self.neb(*self.install, "--dry-run", status=1).stderr)
+        self.assertIn("other", (target / "manifest.stela").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

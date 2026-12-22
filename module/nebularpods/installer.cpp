@@ -5,7 +5,36 @@ namespace by {
 
     namespace fs = std::filesystem;
 
-    toolResult me::check(const podManifest& project, const fs::path& source) {
+    namespace {
+        nbool isSourceDir(const fs::path& source, const fs::path& entry) {
+            if(entry.empty() || entry.has_root_path()) return false;
+            for(const auto& part: entry)
+                if(part == "..") return false;
+            const auto dir = source / entry;
+            if(!fs::is_directory(dir)) return false;
+            nbool found = false;
+            for(const auto& file: fs::recursive_directory_iterator(dir)) {
+                if(file.is_symlink()) return false;
+                if(file.is_directory()) continue;
+                if(!file.is_regular_file() || file.path().extension() != ".byeol") return false;
+                found = true;
+            }
+            return found;
+        }
+
+        nbool hasLink(const fs::path& base, const fs::path& rel) {
+            auto current = base;
+            for(const auto& part: rel) {
+                current /= part;
+                if(fs::is_symlink(current)) return true;
+            }
+            return false;
+        }
+    } // namespace
+
+    toolResult me::plan(const podManifest& project, const fs::path& dir, const fs::path& source, installPlan& out) {
+        if(!fs::is_regular_file(fs::symlink_status(source / "manifest.stela")))
+            return toolResult::failure("INVALID_SOURCE", "expected a local manifest");
         auto pod = podManifest::read(source);
         if(!pod || pod->entry.empty()) return toolResult::failure("INVALID_SOURCE", "expected a Byeol source pod");
         if(!pod->imports.empty()) return toolResult::failure("INDIRECT_IMPORT", "cannot install indirect imports yet");
@@ -16,6 +45,26 @@ namespace by {
             return toolResult::failure("NAME_MISMATCH", "expected " + wanted.first + ", found " + pod->name);
         if(wanted.second != pod->version)
             return toolResult::failure("VERSION_MISMATCH", "expected " + wanted.second + ", found " + pod->version);
-        return toolResult::success("verified " + pod->name + " " + pod->version);
+        const auto entry = pod->entry;
+        if(entry.has_root_path() || hasLink(source, entry) || !isSourceDir(source, entry))
+            return toolResult::failure("INVALID_SOURCE", "expected a folder of .byeol files within the pod");
+
+        const auto target = dir / project.podDir / pod->name;
+        if(hasLink(dir, project.podDir / pod->name))
+            return toolResult::failure("INVALID_TARGET", "refusing a symlink in the installation path");
+        const auto location = fs::weakly_canonical(target).lexically_relative(fs::canonical(source));
+        if(!location.empty() && *location.begin() != "..")
+            return toolResult::failure("INVALID_TARGET", "cannot install inside the source pod");
+
+        const nbool changed = !fs::exists(target);
+        if(!changed) {
+            auto installed = podManifest::read(target);
+            if(!installed || installed->name != pod->name || installed->version != pod->version ||
+                installed->entry != entry || hasLink(target, entry) || !isSourceDir(target, entry))
+                return toolResult::failure("INSTALL_CONFLICT", "installation directory already occupied");
+        }
+        out = {source, target, *pod, changed};
+        if(!changed) return toolResult::success("already installed " + pod->name + " " + pod->version);
+        return toolResult::success("would install " + pod->name + " " + pod->version);
     }
-}
+} // namespace by

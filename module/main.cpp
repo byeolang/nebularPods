@@ -6,7 +6,7 @@
 using namespace by;
 
 namespace {
-    toolResult run(const toolRequest& request) {
+    toolResult run(const toolRequest& request, installPlan& plan) try {
         if(request.command == "--version") return toolResult::success("neb " NEB_VERSION);
         if(request.command == "list" || request.command == "install") {
             auto dir =
@@ -18,7 +18,7 @@ namespace {
                 auto source = request.options.find("--source");
                 if(source == request.options.end()) return toolResult::invalidArgument("provide --source <folder>");
                 if(!request.dryRun) return toolResult::invalidArgument("preview with --dry-run");
-                return installer::check(*project, std::filesystem::u8path(source->second));
+                return installer::plan(*project, dir, std::filesystem::u8path(source->second), plan);
             }
             auto summary = project->name + " " + project->version;
             for(const auto& item: project->imports)
@@ -32,8 +32,8 @@ namespace {
             "  list         List declared imports\n"
             "  --help       Show available commands\n"
             "  --version    Show the installed neb version");
-    }
-}
+    } catch(const std::filesystem::filesystem_error& e) { return toolResult::failure("IO_ERROR", e.what()); }
+} // namespace
 
 int main(int argc, char** argv) {
     enablesZone quiet(false);
@@ -42,7 +42,8 @@ int main(int argc, char** argv) {
         {"install", 0, "install a local pod", true, {"--source"}}
     });
     auto request = cli.parse(flagArgs(argv + 1, argv + argc));
-    auto result = request ? run(*request) : toolResult::invalidArgument(cli.getError());
+    installPlan plan;
+    auto result = request ? run(*request, plan) : toolResult::invalidArgument(cli.getError());
     if(cli.getFormat() == "stela") return stelaReporter::write(result, std::cout);
     return textReporter::write(result, std::cout, std::cerr);
 }
