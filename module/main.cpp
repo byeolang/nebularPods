@@ -1,12 +1,12 @@
+#include <tool.hpp>
 #include <iostream>
-#include <string_view>
+
+using namespace by;
 
 int main(int argc, char** argv) {
-    if(argc == 2 && std::string_view(argv[1]) == "--version") {
-        std::cout << "neb " << NEB_VERSION << '\n';
-        return 0;
-    }
-
-    std::cerr << "usage: neb --version\n";
-    return 2;
+    toolStacker cli({});
+    auto request = cli.parse(flagArgs(argv + 1, argv + argc));
+    if(!request || request->command != "--version")
+        return textReporter::write(toolResult::invalidArgument("usage: neb --version"), std::cout, std::cerr);
+    return textReporter::write(toolResult::success("neb " NEB_VERSION), std::cout, std::cerr);
 }
