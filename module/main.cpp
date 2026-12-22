@@ -2,6 +2,7 @@
 #include <tool.hpp>
 #include <clog/enablesZone.hpp>
 #include <iostream>
+#include <stela/ast.hpp>
 
 using namespace by;
 
@@ -44,6 +45,17 @@ int main(int argc, char** argv) {
     auto request = cli.parse(flagArgs(argv + 1, argv + argc));
     installPlan plan;
     auto result = request ? run(*request, plan) : toolResult::invalidArgument(cli.getError());
-    if(cli.getFormat() == "stela") return stelaReporter::write(result, std::cout);
+    if(cli.getFormat() == "stela") {
+        return stelaReporter::write(result, std::cout, [&](defStela& root) {
+            if(plan.target.empty() || result.getStatus() != toolResult::OK) return;
+            root.add(new boolStela(plan.changed, "changed"));
+            auto* pod = new defStela("pod");
+            root.add(pod);
+            pod->add(new strStela(plan.pod.name, "name"));
+            auto* version = new verStela(plan.pod.version);
+            version->setName("ver");
+            pod->add(version);
+        });
+    }
     return textReporter::write(result, std::cout, std::cerr);
 }

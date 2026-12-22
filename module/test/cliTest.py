@@ -97,6 +97,14 @@ class CliTest(unittest.TestCase):
         self.assertIn("INSTALL_CONFLICT", self.neb(*self.install, "--dry-run", status=1).stderr)
         self.assertIn("other", (target / "manifest.stela").read_text())
 
+    def test_stela_plan(self):
+        self.sample()
+        result = self.neb(*self.install, "--dry-run", "--format", "stela")
+        self.assertEqual(result.stderr, "")
+        self.assertIn("changed := true", result.stdout)
+        self.assertIn('def pod\n    name := "hello"\n    ver := 1.0.0', result.stdout)
+        self.assertFalse((self.app / ".pods").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
