@@ -53,7 +53,9 @@ int main(int argc, char** argv) {
             auto* pod = new defStela("pod");
             root.add(pod);
             pod->add(new strStela(plan.pod.name, "name"));
-            auto* version = new verStela(plan.pod.version);
+            // The string constructor pads the revision, but imports use three components.
+            const verStela selected(plan.pod.version);
+            auto* version = new verStela(selected.asMajor(), selected.asMinor(), selected.asPatch());
             version->setName("ver");
             pod->add(version);
         });

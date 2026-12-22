@@ -102,7 +102,7 @@ class CliTest(unittest.TestCase):
         result = self.neb(*self.install, "--dry-run", "--format", "stela")
         self.assertEqual(result.stderr, "")
         self.assertIn("changed := true", result.stdout)
-        self.assertIn('def pod\n    name := "hello"\n    ver := 1.0.0', result.stdout)
+        self.assertIn('def pod\n    name := "hello"\n    ver := 1.0.0\n', result.stdout)
         self.assertFalse((self.app / ".pods").exists())
 
     def test_installs_only_manifest_and_entrypoint(self):
