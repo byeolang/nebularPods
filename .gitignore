@@ -1,0 +1,5 @@
+/bin/
+/build/*
+!/build/CMakeLists.txt
+!/build/builder.py
+/logs
