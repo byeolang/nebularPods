@@ -32,6 +32,33 @@ namespace by {
         }
     } // namespace
 
+    toolResult me::apply(const installPlan& plan) {
+        if(!plan.changed) return toolResult::success("already installed " + plan.pod.name + " " + plan.pod.version);
+        const auto base = plan.target.parent_path();
+        fs::create_directories(base);
+        const auto stage = base / (".tmp-" + plan.pod.name);
+        if(!fs::create_directory(stage)) return toolResult::failure("INSTALL_BUSY", "staging directory already exists");
+
+        struct cleanup {
+            fs::path dir;
+
+            ~cleanup() {
+                if(dir.empty()) return;
+                std::error_code ignored;
+                fs::remove_all(dir, ignored);
+            }
+        } guard{stage};
+
+        const auto& entry = plan.pod.entry;
+        fs::create_directories((stage / entry).parent_path());
+        fs::copy(plan.source / entry, stage / entry, fs::copy_options::recursive | fs::copy_options::skip_symlinks);
+        fs::copy_file(plan.source / "manifest.stela", stage / "manifest.stela");
+        if(fs::exists(plan.target)) return toolResult::failure("INSTALL_CONFLICT", "target appeared during install");
+        fs::rename(stage, plan.target);
+        guard.dir.clear();
+        return toolResult::success("installed " + plan.pod.name + " " + plan.pod.version);
+    }
+
     toolResult me::plan(const podManifest& project, const fs::path& dir, const fs::path& source, installPlan& out) {
         if(!fs::is_regular_file(fs::symlink_status(source / "manifest.stela")))
             return toolResult::failure("INVALID_SOURCE", "expected a local manifest");

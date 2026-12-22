@@ -105,6 +105,17 @@ class CliTest(unittest.TestCase):
         self.assertIn('def pod\n    name := "hello"\n    ver := 1.0.0', result.stdout)
         self.assertFalse((self.app / ".pods").exists())
 
+    def test_installs_only_manifest_and_entrypoint(self):
+        self.sample(pod_dir="./vendor")
+        (self.source / "private.txt").write_text("unrelated")
+        before = (self.app / "manifest.stela").read_bytes()
+        self.assertIn("installed hello 1.0.0", self.neb(*self.install).stdout)
+        target = self.app / "vendor/hello"
+        for item in ["manifest.stela", "src/hello.byeol"]:
+            self.assertEqual((self.source / item).read_bytes(), (target / item).read_bytes())
+        self.assertFalse((target / "private.txt").exists())
+        self.assertEqual(before, (self.app / "manifest.stela").read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()

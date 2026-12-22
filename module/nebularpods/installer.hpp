@@ -18,6 +18,7 @@ namespace by {
         BY(ME(installer))
 
     public:
+        static toolResult apply(const installPlan& plan);
         static toolResult plan(const podManifest& project, const std::filesystem::path& dir,
             const std::filesystem::path& source, installPlan& out);
     };

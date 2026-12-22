@@ -18,8 +18,9 @@ namespace {
             if(request.command == "install") {
                 auto source = request.options.find("--source");
                 if(source == request.options.end()) return toolResult::invalidArgument("provide --source <folder>");
-                if(!request.dryRun) return toolResult::invalidArgument("preview with --dry-run");
-                return installer::plan(*project, dir, std::filesystem::u8path(source->second), plan);
+                auto result = installer::plan(*project, dir, std::filesystem::u8path(source->second), plan);
+                if(request.dryRun || result.getStatus() != toolResult::OK) return result;
+                return installer::apply(plan);
             }
             auto summary = project->name + " " + project->version;
             for(const auto& item: project->imports)
@@ -29,7 +30,7 @@ namespace {
         return toolResult::success(
             "NebularPods — package manager for Byeol\n"
             "Usage: neb [list | install | --help | --version] [--format text|stela]\n"
-            "  install --source <folder> --dry-run    Check a local pod\n"
+            "  install --source <folder> [--dry-run]    Install a local pod\n"
             "  list         List declared imports\n"
             "  --help       Show available commands\n"
             "  --version    Show the installed neb version");
