@@ -61,6 +61,27 @@ class CliTest(unittest.TestCase):
             self.manifest(self.root, app + bad + '\n')
             self.assertIn("INVALID_MANIFEST", self.neb("list", status=1).stderr)
 
+    def sample(self, version="1.0.0", name="hello", extra="", pod_dir=".pods"):
+        self.app = self.root / "app"
+        self.source = self.root / "local pod"
+        self.manifest(self.app, f'name := "demo"\nver := 0.1.0\npodDir := "{pod_dir}"\n'
+                                'def imports\n    hello := 1.0.0\n')
+        self.manifest(self.source, f'name := "{name}"\nver := {version}\nauthor := "example"\n'
+                                   'def entrypoints\n    def byeol\n        path := "./src"\n' + extra)
+        (self.source / "src").mkdir(exist_ok=True)
+        (self.source / "src/hello.byeol").write_text("pod hello\n", encoding="utf-8")
+        self.install = ["install", "--project", str(self.app), "--source", str(self.source)]
+
+    def test_source_must_match(self):
+        self.sample()
+        self.assertIn("hello 1.0.0", self.neb(*self.install, "--dry-run").stdout)
+        for args, error in [({"version": "2.0.0"}, "VERSION_MISMATCH"),
+                            ({"name": "other"}, "NAME_MISMATCH"),
+                            ({"extra": "def imports\n    child := 1.0.0\n"}, "INDIRECT_IMPORT")]:
+            self.sample(**args)
+            self.assertIn(error, self.neb(*self.install, "--dry-run", status=1).stderr)
+        self.assertFalse((self.app / ".pods").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

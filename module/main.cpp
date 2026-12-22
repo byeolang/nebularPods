@@ -1,4 +1,4 @@
-#include "nebularpods/podManifest.hpp"
+#include "nebularpods/installer.hpp"
 #include <tool.hpp>
 #include <clog/enablesZone.hpp>
 #include <iostream>
@@ -8,12 +8,18 @@ using namespace by;
 namespace {
     toolResult run(const toolRequest& request) {
         if(request.command == "--version") return toolResult::success("neb " NEB_VERSION);
-        if(request.command == "list") {
+        if(request.command == "list" || request.command == "install") {
             auto dir =
                 toolContext::findProject(std::filesystem::current_path(), std::filesystem::u8path(request.project));
             if(dir.empty()) return toolResult::failure("NO_PROJECT", "cannot find manifest.stela");
             auto project = podManifest::read(dir);
             if(!project) return toolResult::failure("INVALID_MANIFEST", "invalid project manifest");
+            if(request.command == "install") {
+                auto source = request.options.find("--source");
+                if(source == request.options.end()) return toolResult::invalidArgument("provide --source <folder>");
+                if(!request.dryRun) return toolResult::invalidArgument("preview with --dry-run");
+                return installer::check(*project, std::filesystem::u8path(source->second));
+            }
             auto summary = project->name + " " + project->version;
             for(const auto& item: project->imports)
                 summary += "\n  " + item.first + " " + item.second;
@@ -21,7 +27,8 @@ namespace {
         }
         return toolResult::success(
             "NebularPods — package manager for Byeol\n"
-            "Usage: neb [list | --help | --version] [--format text|stela]\n"
+            "Usage: neb [list | install | --help | --version] [--format text|stela]\n"
+            "  install --source <folder> --dry-run    Check a local pod\n"
             "  list         List declared imports\n"
             "  --help       Show available commands\n"
             "  --version    Show the installed neb version");
@@ -31,7 +38,8 @@ namespace {
 int main(int argc, char** argv) {
     enablesZone quiet(false);
     toolStacker cli({
-        {"list", 0, "show the project"}
+        {"list", 0, "show the project"},
+        {"install", 0, "install a local pod", true, {"--source"}}
     });
     auto request = cli.parse(flagArgs(argv + 1, argv + argc));
     auto result = request ? run(*request) : toolResult::invalidArgument(cli.getError());

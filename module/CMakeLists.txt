@@ -10,7 +10,7 @@ endif()
 FetchContent_Declare(tool_dep SOURCE_DIR "${FETCHCONTENT_SOURCE_DIR_TOOL_DEP}" SOURCE_SUBDIR build)
 FetchContent_MakeAvailable(tool_dep)
 
-add_executable(neb main.cpp nebularpods/podManifest.cpp)
+add_executable(neb main.cpp nebularpods/podManifest.cpp nebularpods/installer.cpp)
 target_link_libraries(neb PRIVATE tool)
 target_compile_definitions(neb PRIVATE NEB_VERSION="${PROJECT_VERSION}")
 

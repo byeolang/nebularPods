@@ -33,6 +33,12 @@ namespace by {
         manifest.version = versionOf(root->sub("ver"));
         if(manifest.version.empty()) return std::nullopt;
 
+        auto& entries = root->sub("entrypoints");
+        if(entries.isExist() && entries.len() == 1) {
+            auto* entry = dynamic_cast<strStela*>(&entries.sub("byeol").sub("path"));
+            if(entry) manifest.entry = fs::u8path(entry->asStr());
+        }
+
         auto& path = root->sub("podDir");
         if(path.isExist()) {
             if(!dynamic_cast<strStela*>(&path)) return std::nullopt;

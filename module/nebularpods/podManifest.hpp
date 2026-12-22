@@ -11,6 +11,7 @@ namespace by {
     struct podManifest {
         std::string name;
         std::string version;
+        std::filesystem::path entry;
         std::map<std::string, std::string> imports;
         std::filesystem::path podDir = ".pods";
 
