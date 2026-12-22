@@ -53,6 +53,14 @@ class CliTest(unittest.TestCase):
             self.manifest(self.root, 'name := "demo"\n' + item + '\n')
             self.assertIn("INVALID_MANIFEST", self.neb("list", status=1).stderr)
 
+    def test_exact_imports(self):
+        app = 'name := "demo"\nver := 0.1.0\ndef imports\n    hello := '
+        self.manifest(self.root, app + '1.2.3\n')
+        self.assertIn("hello 1.2.3", self.neb("list").stdout)
+        for bad in ['"^1.2.3"', '1.0.0.1']:
+            self.manifest(self.root, app + bad + '\n')
+            self.assertIn("INVALID_MANIFEST", self.neb("list", status=1).stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

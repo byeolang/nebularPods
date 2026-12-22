@@ -41,6 +41,18 @@ namespace by {
                 *manifest.podDir.begin() == "..")
                 return std::nullopt;
         }
+        auto& imports = root->sub("imports");
+        if(imports.isExist()) {
+            if(!dynamic_cast<defStela*>(&imports)) return std::nullopt;
+            for(auto it = imports.begin(); it != imports.end(); ++it) {
+                auto& item = **it;
+                if(dynamic_cast<emptyStela*>(&item)) continue;
+                const auto version = versionOf(item);
+                if(!validName(item.getName()) || version.empty() ||
+                    !manifest.imports.emplace(item.getName(), version).second)
+                    return std::nullopt;
+            }
+        }
         return manifest;
     }
 } // namespace by

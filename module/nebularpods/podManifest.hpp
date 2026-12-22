@@ -2,6 +2,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -10,6 +11,7 @@ namespace by {
     struct podManifest {
         std::string name;
         std::string version;
+        std::map<std::string, std::string> imports;
         std::filesystem::path podDir = ".pods";
 
         static std::optional<podManifest> read(const std::filesystem::path& dir);
