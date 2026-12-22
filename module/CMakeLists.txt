@@ -10,9 +10,12 @@ endif()
 FetchContent_Declare(tool_dep SOURCE_DIR "${FETCHCONTENT_SOURCE_DIR_TOOL_DEP}" SOURCE_SUBDIR build)
 FetchContent_MakeAvailable(tool_dep)
 
-add_executable(neb main.cpp)
+add_executable(neb main.cpp nebularpods/podManifest.cpp)
 target_link_libraries(neb PRIVATE tool)
 target_compile_definitions(neb PRIVATE NEB_VERSION="${PROJECT_VERSION}")
 
 add_test(NAME version COMMAND neb --version)
 set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "neb ${PROJECT_VERSION}")
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test/cliTest.py" "$<TARGET_FILE:neb>")

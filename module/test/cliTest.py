@@ -38,6 +38,21 @@ class CliTest(unittest.TestCase):
         self.assertIn("success := false", doc.stdout)
         self.assertIn('code := "INVALID_ARGUMENT"', doc.stdout)
 
+    def manifest(self, directory, body):
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "manifest.stela").write_text(body, encoding="utf-8")
+
+    def test_project_manifest(self):
+        app = self.root / "my app"
+        self.manifest(app, 'name := "demo"\nver := 0.1.0\npodDir := "./vendor"\n')
+        self.assertEqual(self.neb("list", "--project", str(app)).stdout, "demo 0.1.0\n")
+        self.assertIn("NO_PROJECT", self.neb("list", status=1).stderr)
+
+    def test_invalid_manifest(self):
+        for item in ['ver := "1.0.0"', 'ver := 1.0.0\npodDir := "../elsewhere"']:
+            self.manifest(self.root, 'name := "demo"\n' + item + '\n')
+            self.assertIn("INVALID_MANIFEST", self.neb("list", status=1).stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
