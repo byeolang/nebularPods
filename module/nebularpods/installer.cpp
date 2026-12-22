@@ -30,6 +30,14 @@ namespace by {
             }
             return false;
         }
+
+        nbool matches(const fs::path& folder, const podManifest& expected) {
+            if(!fs::is_regular_file(fs::symlink_status(folder / "manifest.stela"))) return false;
+            auto copy = podManifest::read(folder);
+            return copy && copy->name == expected.name && copy->version == expected.version &&
+                copy->entry == expected.entry && copy->imports.empty() && !hasLink(folder, copy->entry) &&
+                isSourceDir(folder, copy->entry);
+        }
     } // namespace
 
     toolResult me::apply(const installPlan& plan) {
@@ -53,7 +61,10 @@ namespace by {
         fs::create_directories((stage / entry).parent_path());
         fs::copy(plan.source / entry, stage / entry, fs::copy_options::recursive | fs::copy_options::skip_symlinks);
         fs::copy_file(plan.source / "manifest.stela", stage / "manifest.stela");
-        if(fs::exists(plan.target)) return toolResult::failure("INSTALL_CONFLICT", "target appeared during install");
+        if(!matches(stage, plan.pod))
+            return toolResult::failure("INVALID_SOURCE", "source changed during installation");
+        if(fs::exists(fs::symlink_status(plan.target)))
+            return toolResult::failure("INSTALL_CONFLICT", "target appeared during install");
         fs::rename(stage, plan.target);
         guard.dir.clear();
         return toolResult::success("installed " + plan.pod.name + " " + plan.pod.version);
@@ -84,12 +95,8 @@ namespace by {
             return toolResult::failure("INVALID_TARGET", "cannot install inside the source pod");
 
         const nbool changed = !fs::exists(target);
-        if(!changed) {
-            auto installed = podManifest::read(target);
-            if(!installed || installed->name != pod->name || installed->version != pod->version ||
-                installed->entry != entry || hasLink(target, entry) || !isSourceDir(target, entry))
-                return toolResult::failure("INSTALL_CONFLICT", "installation directory already occupied");
-        }
+        if(!changed && !matches(target, *pod))
+            return toolResult::failure("INSTALL_CONFLICT", "installation directory already occupied");
         out = {source, target, *pod, changed};
         if(!changed) return toolResult::success("already installed " + pod->name + " " + pod->version);
         return toolResult::success("would install " + pod->name + " " + pod->version);

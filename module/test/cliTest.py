@@ -116,6 +116,36 @@ class CliTest(unittest.TestCase):
         self.assertFalse((target / "private.txt").exists())
         self.assertEqual(before, (self.app / "manifest.stela").read_bytes())
 
+    def test_second_install_is_a_noop(self):
+        self.sample()
+        self.neb(*self.install)
+        target = self.app / ".pods/hello/src/hello.byeol"
+        stamp = target.stat().st_mtime_ns
+        self.assertIn("changed := false", self.neb(*self.install, "--format", "stela").stdout)
+        self.assertEqual(target.stat().st_mtime_ns, stamp)
+        self.assertFalse((self.app / ".pods/.tmp-hello").exists())
+
+    def test_preserves_another_installation_in_progress(self):
+        self.sample()
+        stage = self.app / ".pods/.tmp-hello"
+        stage.mkdir(parents=True)
+        marker = stage / "marker"
+        marker.write_text("busy")
+        self.assertIn("INSTALL_BUSY", self.neb(*self.install, status=1).stderr)
+        self.assertEqual(marker.read_text(), "busy")
+        self.assertFalse((self.app / ".pods/hello").exists())
+
+    @unittest.skipIf(os.name == "nt", "requires permission to create symlinks")
+    def test_install_refuses_symlinks(self):
+        self.sample()
+        link = self.source / "src/other.byeol"
+        link.symlink_to(self.app / "manifest.stela")
+        self.assertIn("INVALID_SOURCE", self.neb(*self.install, status=1).stderr)
+        link.unlink()
+        (self.app / ".pods").symlink_to(self.root, target_is_directory=True)
+        self.assertIn("INVALID_TARGET", self.neb(*self.install, status=1).stderr)
+        self.assertFalse((self.root / "hello").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
