@@ -1,17 +1,17 @@
-# Use a local checkout until the first tool release can be pinned.
 include(FetchContent)
-if(NOT FETCHCONTENT_SOURCE_DIR_TOOL_DEP)
-    get_filename_component(toolSource "${CMAKE_CURRENT_SOURCE_DIR}/../../tool" ABSOLUTE)
-    if(NOT EXISTS "${toolSource}/build/CMakeLists.txt")
-        message(FATAL_ERROR "Set FETCHCONTENT_SOURCE_DIR_TOOL_DEP to a checkout of byeolang/tool")
-    endif()
-    set(FETCHCONTENT_SOURCE_DIR_TOOL_DEP "${toolSource}")
-endif()
-FetchContent_Declare(tool_dep SOURCE_DIR "${FETCHCONTENT_SOURCE_DIR_TOOL_DEP}" SOURCE_SUBDIR build)
-FetchContent_MakeAvailable(tool_dep)
 
-add_executable(neb main.cpp nebularpods/podManifest.cpp nebularpods/installer.cpp)
-target_link_libraries(neb PRIVATE tool)
+# a commit until every byeol repository is released together. it brings stela and indep.
+FetchContent_Declare(
+    flagStacker_dep
+    SOURCE_SUBDIR build
+    GIT_REPOSITORY https://github.com/byeolang/flagStacker/
+    GIT_TAG 919494285852b2ffa3251e2c117bf7483bff274f
+    GIT_SHALLOW FALSE)
+FetchContent_MakeAvailable(flagStacker_dep)
+
+add_executable(neb main.cpp nebularpods/podManifest.cpp nebularpods/installer.cpp nebularpods/podStacker.cpp
+    nebularpods/flags/installFlag.cpp nebularpods/flags/listFlag.cpp nebularpods/flags/sourceFlag.cpp)
+target_link_libraries(neb PRIVATE flagStacker)
 target_compile_definitions(neb PRIVATE NEB_VERSION="${PROJECT_VERSION}")
 
 add_test(NAME version COMMAND neb --version)
