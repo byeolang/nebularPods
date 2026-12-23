@@ -7,16 +7,16 @@ namespace by {
 
     namespace {
         nbool isSourceDir(const fs::path& source, const fs::path& entry) {
-            if(entry.empty() || entry.has_root_path()) return false;
+            WHEN(entry.empty() || entry.has_root_path()) .ret(false);
             for(const auto& part: entry)
-                if(part == "..") return false;
+                WHEN(part == "..") .ret(false);
             const auto dir = source / entry;
-            if(!fs::is_directory(dir)) return false;
+            WHEN(!fs::is_directory(dir)) .ret(false);
             nbool found = false;
             for(const auto& file: fs::recursive_directory_iterator(dir)) {
-                if(file.is_symlink()) return false;
+                WHEN(file.is_symlink()) .ret(false);
                 if(file.is_directory()) continue;
-                if(!file.is_regular_file() || file.path().extension() != ".byeol") return false;
+                WHEN(!file.is_regular_file() || file.path().extension() != ".byeol") .ret(false);
                 found = true;
             }
             return found;
@@ -26,13 +26,13 @@ namespace by {
             auto current = base;
             for(const auto& part: rel) {
                 current /= part;
-                if(fs::is_symlink(current)) return true;
+                WHEN(fs::is_symlink(current)) .ret(true);
             }
             return false;
         }
 
         nbool matches(const fs::path& folder, const podManifest& expected) {
-            if(!fs::is_regular_file(fs::symlink_status(folder / "manifest.stela"))) return false;
+            WHEN(!fs::is_regular_file(fs::symlink_status(folder / "manifest.stela"))) .ret(false);
             auto copy = podManifest::read(folder);
             return copy && copy->name == expected.name && copy->version == expected.version &&
                 copy->entry == expected.entry && copy->imports.empty() && !hasLink(folder, copy->entry) &&
@@ -41,19 +41,18 @@ namespace by {
     } // namespace
 
     cmdResult me::apply(const installPlan& plan) {
-        if(!plan.changed) return cmdResult::success("already installed " + plan.pod.name + " " + plan.pod.version);
+        WHEN(!plan.changed) .ret(cmdResult::success("already installed " + plan.pod.name + " " + plan.pod.version));
         const auto base = plan.target.parent_path();
         fs::create_directories(base);
         const auto stage = base / (".tmp-" + plan.pod.name);
-        if(!fs::create_directory(stage)) return cmdResult::failure("INSTALL_BUSY", "staging directory already exists");
+        WHEN(!fs::create_directory(stage)) .ret(cmdResult::failure("INSTALL_BUSY", "staging directory already exists"));
 
         struct cleanup {
             fs::path dir;
 
             ~cleanup() {
-                if(dir.empty()) return;
                 std::error_code ignored;
-                fs::remove_all(dir, ignored);
+                if(!dir.empty()) fs::remove_all(dir, ignored);
             }
         } guard{stage};
 
@@ -61,43 +60,44 @@ namespace by {
         fs::create_directories((stage / entry).parent_path());
         fs::copy(plan.source / entry, stage / entry, fs::copy_options::recursive | fs::copy_options::skip_symlinks);
         fs::copy_file(plan.source / "manifest.stela", stage / "manifest.stela");
-        if(!matches(stage, plan.pod)) return cmdResult::failure("INVALID_SOURCE", "source changed during installation");
-        if(fs::exists(fs::symlink_status(plan.target)))
-            return cmdResult::failure("INSTALL_CONFLICT", "target appeared during install");
+        WHEN(!matches(stage, plan.pod))
+            .ret(cmdResult::failure("INVALID_SOURCE", "source changed during installation"));
+        WHEN(fs::exists(fs::symlink_status(plan.target)))
+            .ret(cmdResult::failure("INSTALL_CONFLICT", "target appeared during install"));
         fs::rename(stage, plan.target);
         guard.dir.clear();
         return cmdResult::success("installed " + plan.pod.name + " " + plan.pod.version);
     }
 
     cmdResult me::plan(const podManifest& project, const fs::path& dir, const fs::path& source, installPlan& out) {
-        if(!fs::is_regular_file(fs::symlink_status(source / "manifest.stela")))
-            return cmdResult::failure("INVALID_SOURCE", "expected a local manifest");
+        WHEN(!fs::is_regular_file(fs::symlink_status(source / "manifest.stela")))
+            .ret(cmdResult::failure("INVALID_SOURCE", "expected a local manifest"));
         auto pod = podManifest::read(source);
-        if(!pod || pod->entry.empty()) return cmdResult::failure("INVALID_SOURCE", "expected a Byeol source pod");
-        if(!pod->imports.empty()) return cmdResult::failure("INDIRECT_IMPORT", "cannot install indirect imports yet");
-        if(project.imports.size() != 1)
-            return cmdResult::failure("IMPORT_COUNT", "local install requires one direct import");
+        WHEN(!pod || pod->entry.empty()) .ret(cmdResult::failure("INVALID_SOURCE", "expected a Byeol source pod"));
+        WHEN(!pod->imports.empty()) .ret(cmdResult::failure("INDIRECT_IMPORT", "cannot install indirect imports yet"));
+        WHEN(project.imports.size() != 1)
+            .ret(cmdResult::failure("IMPORT_COUNT", "local install requires one direct import"));
         const auto& wanted = *project.imports.begin();
-        if(wanted.first != pod->name)
-            return cmdResult::failure("NAME_MISMATCH", "expected " + wanted.first + ", found " + pod->name);
-        if(wanted.second != pod->version)
-            return cmdResult::failure("VERSION_MISMATCH", "expected " + wanted.second + ", found " + pod->version);
+        WHEN(wanted.first != pod->name)
+            .ret(cmdResult::failure("NAME_MISMATCH", "expected " + wanted.first + ", found " + pod->name));
+        WHEN(wanted.second != pod->version)
+            .ret(cmdResult::failure("VERSION_MISMATCH", "expected " + wanted.second + ", found " + pod->version));
         const auto entry = pod->entry;
-        if(entry.has_root_path() || hasLink(source, entry) || !isSourceDir(source, entry))
-            return cmdResult::failure("INVALID_SOURCE", "expected a folder of .byeol files within the pod");
+        WHEN(entry.has_root_path() || hasLink(source, entry) || !isSourceDir(source, entry))
+            .ret(cmdResult::failure("INVALID_SOURCE", "expected a folder of .byeol files within the pod"));
 
         const auto target = dir / project.podDir / pod->name;
-        if(hasLink(dir, project.podDir / pod->name))
-            return cmdResult::failure("INVALID_TARGET", "refusing a symlink in the installation path");
+        WHEN(hasLink(dir, project.podDir / pod->name))
+            .ret(cmdResult::failure("INVALID_TARGET", "refusing a symlink in the installation path"));
         const auto location = fs::weakly_canonical(target).lexically_relative(fs::canonical(source));
-        if(!location.empty() && *location.begin() != "..")
-            return cmdResult::failure("INVALID_TARGET", "cannot install inside the source pod");
+        WHEN(!location.empty() && *location.begin() != "..")
+            .ret(cmdResult::failure("INVALID_TARGET", "cannot install inside the source pod"));
 
         const nbool changed = !fs::exists(target);
-        if(!changed && !matches(target, *pod))
-            return cmdResult::failure("INSTALL_CONFLICT", "installation directory already occupied");
+        WHEN(!changed && !matches(target, *pod))
+            .ret(cmdResult::failure("INSTALL_CONFLICT", "installation directory already occupied"));
         out = {source, target, *pod, changed};
-        if(!changed) return cmdResult::success("already installed " + pod->name + " " + pod->version);
+        WHEN(!changed) .ret(cmdResult::success("already installed " + pod->name + " " + pod->version));
         return cmdResult::success("would install " + pod->name + " " + pod->version);
     }
 } // namespace by

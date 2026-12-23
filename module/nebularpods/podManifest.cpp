@@ -12,7 +12,7 @@ namespace by {
     namespace {
         std::string versionOf(stela& value) {
             auto* ver = dynamic_cast<verStela*>(&value);
-            if(!ver || ver->asRev() != 0) return {};
+            WHEN(!ver || ver->asRev() != 0) .ret(std::string());
             using std::to_string;
             return to_string(ver->asMajor()) + "." + to_string(ver->asMinor()) + "." + to_string(ver->asPatch());
         }
@@ -25,13 +25,13 @@ namespace by {
 
     std::optional<me> me::read(const fs::path& dir) {
         auto root = stelaParser().parseFromFile((dir / "manifest.stela").string());
-        if(!root) return std::nullopt;
+        WHEN(!root) .ret(std::nullopt);
         const auto* name = dynamic_cast<strStela*>(&root->sub("name"));
-        if(!name || !validName(name->asStr())) return std::nullopt;
+        WHEN(!name || !validName(name->asStr())) .ret(std::nullopt);
         me manifest;
         manifest.name = name->asStr();
         manifest.version = versionOf(root->sub("ver"));
-        if(manifest.version.empty()) return std::nullopt;
+        WHEN(manifest.version.empty()) .ret(std::nullopt);
 
         auto& entries = root->sub("entrypoints");
         if(entries.isExist() && entries.len() == 1) {
@@ -41,22 +41,22 @@ namespace by {
 
         auto& path = root->sub("podDir");
         if(path.isExist()) {
-            if(!dynamic_cast<strStela*>(&path)) return std::nullopt;
+            WHEN(!dynamic_cast<strStela*>(&path)) .ret(std::nullopt);
             manifest.podDir = fs::u8path(path.asStr()).lexically_normal();
-            if(manifest.podDir.empty() || manifest.podDir == "." || manifest.podDir.has_root_path() ||
+            WHEN(manifest.podDir.empty() || manifest.podDir == "." || manifest.podDir.has_root_path() ||
                 *manifest.podDir.begin() == "..")
-                return std::nullopt;
+                .ret(std::nullopt);
         }
         auto& imports = root->sub("imports");
         if(imports.isExist()) {
-            if(!dynamic_cast<defStela*>(&imports)) return std::nullopt;
+            WHEN(!dynamic_cast<defStela*>(&imports)) .ret(std::nullopt);
             for(auto it = imports.begin(); it != imports.end(); ++it) {
                 auto& item = **it;
                 if(dynamic_cast<emptyStela*>(&item)) continue;
                 const auto version = versionOf(item);
-                if(!validName(item.getName()) || version.empty() ||
+                WHEN(!validName(item.getName()) || version.empty() ||
                     !manifest.imports.emplace(item.getName(), version).second)
-                    return std::nullopt;
+                    .ret(std::nullopt);
             }
         }
         return manifest;
