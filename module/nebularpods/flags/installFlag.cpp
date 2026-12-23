@@ -1,4 +1,5 @@
 #include "installFlag.hpp"
+#include "projectFlag.hpp"
 #include "../installer.hpp"
 
 namespace by {
@@ -19,7 +20,7 @@ namespace by {
         }
     }
 
-    me::installFlag(const projectFlag& project, const dryRunFlag& dryRun): _project(project), _dryRun(dryRun) {}
+    me::installFlag(const projectFlag& project): _project(project) {}
 
     const nchar* me::getName() const { return "install"; }
 
@@ -30,7 +31,7 @@ namespace by {
         return inner;
     }
 
-    nbool me::canPreview() const { return true; }
+    void me::setDryRun(nbool on) { _isDryRun = on; }
 
     void me::setSource(const std::filesystem::path& dir) { _source = dir; }
 
@@ -44,7 +45,7 @@ namespace by {
         installPlan plan;
         cmdResult res = installer::plan(*project, dir, _source, plan);
         WHEN(res.getStatus() != cmdResult::OK) .ret(res);
-        if(!_dryRun.isOn()) res = installer::apply(plan);
+        if(!_isDryRun) res = installer::apply(plan);
         WHEN(res.getStatus() != cmdResult::OK) .ret(res);
         return res.addDetail(new boolStela(plan.changed, "changed")).addDetail(_makePodStela(plan.pod));
     }

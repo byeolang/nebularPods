@@ -5,6 +5,8 @@
 
 namespace by {
 
+    class projectFlag;
+
     /** @brief `list`: the project and its declared imports */
     class listFlag: public command {
         BY(ME(listFlag, command))

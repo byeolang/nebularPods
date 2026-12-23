@@ -15,10 +15,10 @@ class CliTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
 
-    def neb(self, *args, status=0):
+    def neb(self, *args, status=0, cwd=None):
         env = os.environ.copy()
         env.pop("BYEOL_HOME", None)
-        result = subprocess.run([str(NEB), *args], cwd=self.root, env=env,
+        result = subprocess.run([str(NEB), *args], cwd=cwd or self.root, env=env,
                                 capture_output=True, encoding="utf-8", timeout=10)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return result
@@ -47,6 +47,25 @@ class CliTest(unittest.TestCase):
         self.manifest(app, 'name := "demo"\nver := 0.1.0\npodDir := "./vendor"\n')
         self.assertEqual(self.neb("list", "--project", str(app)).stdout, "demo 0.1.0\n")
         self.assertIn("NO_PROJECT", self.neb("list", status=1).stderr)
+
+    def test_nearest_project(self):
+        app = self.root / "app"
+        self.manifest(self.root, 'name := "workspace"\nver := 0.1.0\n')
+        self.manifest(app, 'name := "demo"\nver := 0.1.0\n')
+        (app / "src").mkdir()
+        (app / "src/main.byeol").write_text("")
+        self.assertIn("demo", self.neb("list", cwd=app / "src").stdout)
+        self.assertIn("workspace", self.neb("list", "--project", "..", cwd=app).stdout)
+        # neither a wrong name nor a broken project falls back to the project above.
+        for bad in ["src", "missing", "src/main.byeol"]:
+            self.assertIn("NO_PROJECT", self.neb("list", "--project", bad, status=1, cwd=app).stderr)
+        (app / "src/manifest.stela").mkdir()
+        self.assertIn("NO_PROJECT", self.neb("list", status=1, cwd=app / "src").stderr)
+
+    def test_bad_options(self):
+        self.assertIn("--project needs a folder", self.neb("list", "--project", "", status=2).stderr)
+        self.assertIn("doesn't take --dry-run", self.neb("list", "--dry-run", status=2).stderr)
+        self.assertIn("missing argument", self.neb("install", "--source", "--dry-run", status=2).stderr)
 
     def test_invalid_manifest(self):
         for item in ['ver := "1.0.0"', 'ver := 1.0.0\npodDir := "../elsewhere"']:

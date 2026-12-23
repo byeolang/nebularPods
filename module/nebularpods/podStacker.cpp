@@ -1,6 +1,8 @@
 #include "podStacker.hpp"
+#include "flags/dryRunFlag.hpp"
 #include "flags/installFlag.hpp"
 #include "flags/listFlag.hpp"
+#include "flags/projectFlag.hpp"
 #include "flags/sourceFlag.hpp"
 
 namespace by {
@@ -11,13 +13,12 @@ namespace by {
 
     void me::_initFlags(flags& tray) const {
         auto* project = new projectFlag();
-        auto* dryRun = new dryRunFlag();
-        auto* install = new installFlag(*project, *dryRun);
+        auto* install = new installFlag(*project);
         tray.push_back(new listFlag(*project));
         tray.push_back(install);
         tray.push_back(new sourceFlag(*install));
         tray.push_back(project);
-        tray.push_back(dryRun);
+        tray.push_back(new dryRunFlag(*install));
         super::_initFlags(tray);
     }
 }

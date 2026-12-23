@@ -3,21 +3,25 @@
 
 #include <flagStacker.hpp>
 
+#include <filesystem>
+
 namespace by {
+
+    class projectFlag;
 
     /** @brief `install`: puts a local pod into the project */
     class installFlag: public command {
         BY(ME(installFlag, command))
 
     public:
-        installFlag(const projectFlag& project, const dryRunFlag& dryRun);
+        installFlag(const projectFlag& project);
 
     public:
         const nchar* getName() const override;
         const nchar* getDescription() const override;
-        nbool canPreview() const override;
         cmdResult run(const flagArgs& tray, stacker& s) override;
 
+        void setDryRun(nbool on);
         void setSource(const std::filesystem::path& dir);
 
     protected:
@@ -25,7 +29,7 @@ namespace by {
 
     private:
         const projectFlag& _project;
-        const dryRunFlag& _dryRun;
+        nbool _isDryRun = false;
         std::filesystem::path _source;
     };
 }

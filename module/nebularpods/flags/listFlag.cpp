@@ -1,4 +1,5 @@
 #include "listFlag.hpp"
+#include "projectFlag.hpp"
 #include "../podManifest.hpp"
 
 namespace by {
