@@ -1,6 +1,7 @@
 #include "installFlag.hpp"
 #include "projectFlag.hpp"
 #include "../installer.hpp"
+#include "../podErrCode.hpp"
 
 namespace by {
 
@@ -35,18 +36,18 @@ namespace by {
 
     void me::setSource(const std::filesystem::path& dir) { _source = dir; }
 
-    cmdResult me::run(const flagArgs&, stacker&) {
+    cmdRes me::run(const flagArgs&, stacker&) {
         const auto dir = _project.find();
-        WHEN(dir.empty()) .ret(cmdResult::failure("NO_PROJECT", "cannot find manifest.stela"));
+        WHEN(dir.empty()) .ret(cmdRes::failure(cmdErrCode::NO_PROJECT));
         const auto project = podManifest::read(dir);
-        WHEN(!project) .ret(cmdResult::failure("INVALID_MANIFEST", "invalid project manifest"));
-        WHEN(_source.empty()) .ret(cmdResult::invalidArgument("provide --source <folder>"));
+        WHEN(!project) .ret(cmdRes::failure(cmdErrCode::INVALID_MANIFEST));
+        WHEN(_source.empty()) .ret(cmdRes::invalidArgument(cmdErrCode::MISSING_SOURCE));
 
         installPlan plan;
-        cmdResult res = installer::plan(*project, dir, _source, plan);
-        WHEN(res.getStatus() != cmdResult::OK) .ret(res);
+        cmdRes res = installer::plan(*project, dir, _source, plan);
+        WHEN(res.getStatus() != cmdRes::OK) .ret(res);
         if(!_isDryRun) res = installer::apply(plan);
-        WHEN(res.getStatus() != cmdResult::OK) .ret(res);
+        WHEN(res.getStatus() != cmdRes::OK) .ret(res);
         return res.addDetail(new boolStela(plan.changed, "changed")).addDetail(_makePodStela(plan.pod));
     }
 } // namespace by

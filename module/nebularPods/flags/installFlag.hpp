@@ -19,7 +19,7 @@ namespace by {
     public:
         const nchar* getName() const override;
         const nchar* getDescription() const override;
-        cmdResult run(const flagArgs& tray, stacker& s) override;
+        cmdRes run(const flagArgs& tray, stacker& s) override;
 
         void setDryRun(nbool on);
         void setSource(const std::filesystem::path& dir);

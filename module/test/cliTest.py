@@ -31,12 +31,12 @@ class CliTest(unittest.TestCase):
     def test_error_streams(self):
         bad = self.neb("unknown", status=2)
         self.assertEqual(bad.stdout, "")
-        self.assertIn("INVALID_ARGUMENT", bad.stderr)
+        self.assertIn("UNEXPECTED_ARG", bad.stderr)
         doc = self.neb("unknown", "--format", "stela", status=2)
         self.assertEqual(doc.stderr, "")
         self.assertTrue(doc.stdout.startswith("schemaVer := 1\n"))
         self.assertIn("success := false", doc.stdout)
-        self.assertIn('code := "INVALID_ARGUMENT"', doc.stdout)
+        self.assertIn('code := "UNEXPECTED_ARG"', doc.stdout)
 
     def manifest(self, directory, body):
         directory.mkdir(parents=True, exist_ok=True)
@@ -66,6 +66,11 @@ class CliTest(unittest.TestCase):
         self.assertIn("--project needs a folder", self.neb("list", "--project", "", status=2).stderr)
         self.assertIn("doesn't take --dry-run", self.neb("list", "--dry-run", status=2).stderr)
         self.assertIn("missing argument", self.neb("install", "--source", "--dry-run", status=2).stderr)
+
+    def test_reports_every_bad_option(self):
+        errors = self.neb("list", "--unknown", "--dry-run", status=2).stderr
+        self.assertIn("UNEXPECTED_ARG: unexpected argument: --unknown\n", errors)
+        self.assertIn("UNUSED_OPTION: `list` doesn't take --dry-run\n", errors)
 
     def test_invalid_manifest(self):
         for item in ['ver := "1.0.0"', 'ver := 1.0.0\npodDir := "../elsewhere"']:
@@ -106,14 +111,14 @@ class CliTest(unittest.TestCase):
         self.assertIn("would install", self.neb(*self.install, "--dry-run").stdout)
         self.assertFalse((self.app / ".pods").exists())
         (self.source / "src/hello.byeol").unlink()
-        self.assertIn("INVALID_SOURCE", self.neb(*self.install, "--dry-run", status=1).stderr)
+        self.assertIn("INVALID_ENTRY", self.neb(*self.install, "--dry-run", status=1).stderr)
         self.assertFalse((self.app / ".pods").exists())
 
     def test_existing_target_is_not_replaced(self):
         self.sample()
         target = self.app / ".pods/hello"
         self.manifest(target, 'name := "other"\nver := 0.1.0\n')
-        self.assertIn("INSTALL_CONFLICT", self.neb(*self.install, "--dry-run", status=1).stderr)
+        self.assertIn("TARGET_OCCUPIED", self.neb(*self.install, "--dry-run", status=1).stderr)
         self.assertIn("other", (target / "manifest.stela").read_text())
 
     def test_stela_plan(self):
@@ -159,10 +164,10 @@ class CliTest(unittest.TestCase):
         self.sample()
         link = self.source / "src/other.byeol"
         link.symlink_to(self.app / "manifest.stela")
-        self.assertIn("INVALID_SOURCE", self.neb(*self.install, status=1).stderr)
+        self.assertIn("INVALID_ENTRY", self.neb(*self.install, status=1).stderr)
         link.unlink()
         (self.app / ".pods").symlink_to(self.root, target_is_directory=True)
-        self.assertIn("INVALID_TARGET", self.neb(*self.install, status=1).stderr)
+        self.assertIn("TARGET_IS_LINK", self.neb(*self.install, status=1).stderr)
         self.assertFalse((self.root / "hello").exists())
 
 

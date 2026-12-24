@@ -1,6 +1,7 @@
 #include "listFlag.hpp"
 #include "projectFlag.hpp"
 #include "../podManifest.hpp"
+#include "../podErrCode.hpp"
 
 namespace by {
 
@@ -17,15 +18,15 @@ namespace by {
         return inner;
     }
 
-    cmdResult me::run(const flagArgs&, stacker&) {
+    cmdRes me::run(const flagArgs&, stacker&) {
         const auto dir = _project.find();
-        WHEN(dir.empty()) .ret(cmdResult::failure("NO_PROJECT", "cannot find manifest.stela"));
+        WHEN(dir.empty()) .ret(cmdRes::failure(cmdErrCode::NO_PROJECT));
         const auto project = podManifest::read(dir);
-        WHEN(!project) .ret(cmdResult::failure("INVALID_MANIFEST", "invalid project manifest"));
+        WHEN(!project) .ret(cmdRes::failure(cmdErrCode::INVALID_MANIFEST));
 
         std::string summary = project->name + " " + project->version;
         for(const auto& item: project->imports)
             summary += "\n  " + item.first + " " + item.second;
-        return cmdResult::success(summary);
+        return cmdRes::success(summary);
     }
 }

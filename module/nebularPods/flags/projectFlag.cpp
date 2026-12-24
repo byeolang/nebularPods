@@ -1,4 +1,5 @@
 #include "projectFlag.hpp"
+#include "../podErrCode.hpp"
 
 namespace by {
 
@@ -36,7 +37,7 @@ namespace by {
     me::res me::_onTake(const flagArgs& tray, stacker& s) {
         _dir = tray[1];
         // empty stands for the nearest project, which isn't what an empty name asks for.
-        if(_dir.empty()) s.setError("--project needs a folder");
+        if(_dir.empty()) s.getErrs().add(cmdErrCode::EMPTY_PROJECT);
         return MATCH;
     }
 } // namespace by
