@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../external/build-common")
 include(buildCommonPre)
-project(nebularpods VERSION 0.0.0 LANGUAGES C CXX)
+project(nebularPods VERSION 0.0.0 LANGUAGES C CXX)
 include(buildCommon)
 set(BY_VER_MAJOR ${PROJECT_VERSION_MAJOR})
 set(BY_VER_MINOR ${PROJECT_VERSION_MINOR})

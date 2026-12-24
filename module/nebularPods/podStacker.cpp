@@ -9,7 +9,7 @@ namespace by {
 
     BY(DEF_ME(podStacker))
 
-    me::podStacker(): super("neb", NEB_VERSION, "NebularPods - package manager for Byeol") {}
+    me::podStacker(): super("neb", NEB_VERSION, "nebularPods - package manager for Byeol") {}
 
     void me::_initFlags(flags& tray) const {
         auto* project = new projectFlag();

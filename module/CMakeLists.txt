@@ -9,9 +9,9 @@ FetchContent_Declare(
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(flagStacker_dep)
 
-add_executable(neb main.cpp nebularpods/podManifest.cpp nebularpods/installer.cpp nebularpods/podStacker.cpp
-    nebularpods/flags/dryRunFlag.cpp nebularpods/flags/installFlag.cpp nebularpods/flags/listFlag.cpp
-    nebularpods/flags/projectFlag.cpp nebularpods/flags/sourceFlag.cpp)
+add_executable(neb main.cpp nebularPods/podManifest.cpp nebularPods/installer.cpp nebularPods/podStacker.cpp
+    nebularPods/flags/dryRunFlag.cpp nebularPods/flags/installFlag.cpp nebularPods/flags/listFlag.cpp
+    nebularPods/flags/projectFlag.cpp nebularPods/flags/sourceFlag.cpp)
 target_link_libraries(neb PRIVATE flagStacker)
 target_compile_definitions(neb PRIVATE NEB_VERSION="${PROJECT_VERSION}")
 
